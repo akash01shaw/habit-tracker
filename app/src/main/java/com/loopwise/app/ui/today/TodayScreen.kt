@@ -4,6 +4,7 @@ package com.loopwise.app.ui.today
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,13 +39,14 @@ import com.loopwise.app.domain.model.Habit
 import com.loopwise.app.domain.model.HabitType
 import com.loopwise.app.domain.model.Task
 import com.loopwise.app.ui.common.TopBannerHeader
+import com.loopwise.app.ui.rewards.CelebrationOverlay
 import com.loopwise.app.ui.theme.LocalDayPeriod
 import com.loopwise.app.ui.today.components.AvoidanceHabitRow
 import com.loopwise.app.ui.today.components.DateStrip
-import com.loopwise.app.ui.today.components.DayStreakBanner
 import com.loopwise.app.ui.today.components.HabitRow
 import com.loopwise.app.ui.today.components.SectionHeader
 import com.loopwise.app.ui.today.components.TaskRow
+import com.loopwise.app.ui.today.components.TodayHero
 
 private sealed class PendingDelete {
     data class HabitDelete(val habit: Habit) : PendingDelete()
@@ -59,8 +61,11 @@ fun TodayScreen(
     onEditHabit: (String) -> Unit,
     onEditTask: (String) -> Unit,
     onOpenNightlyReview: () -> Unit,
+    onOpenRewards: () -> Unit,
+    onStartTimer: (String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val celebrations by viewModel.celebrations.collectAsState()
     val period = LocalDayPeriod.current
     var tasksExpanded by remember { mutableStateOf(true) }
     var habitsExpanded by remember { mutableStateOf(true) }
@@ -107,9 +112,22 @@ fun TodayScreen(
             return@Scaffold
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+        // Bottom padding lets the last row scroll clear of the FAB so its check button stays tappable.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = 96.dp),
+        ) {
             item {
-                DayStreakBanner(streak = state.dayStreak, accentColor = period.accent)
+                TodayHero(
+                    done = state.doneCount,
+                    total = state.totalCount,
+                    streak = state.dayStreak,
+                    streakAtRisk = state.streakAtRisk,
+                    isToday = state.isViewingToday,
+                    level = state.level,
+                    accent = period.accent,
+                    onOpenRewards = onOpenRewards,
+                )
             }
 
             item {
@@ -164,6 +182,7 @@ fun TodayScreen(
                             onUnskip = { viewModel.unskipHabit(item) },
                             onDelete = { pendingDelete = PendingDelete.HabitDelete(item.habit) },
                             onSyncNow = { viewModel.syncHealthData() },
+                            onStartTimer = { onStartTimer(item.habit.id) },
                         )
                     }
                 }
@@ -194,6 +213,15 @@ fun TodayScreen(
                 }
             }
         }
+    }
+
+    celebrations.firstOrNull()?.let { celebration ->
+        CelebrationOverlay(
+            celebration = celebration,
+            accent = period.accent,
+            onDismiss = viewModel::dismissCelebration,
+            onTryTheme = viewModel::selectSkin,
+        )
     }
 
     pendingDelete?.let { pending ->

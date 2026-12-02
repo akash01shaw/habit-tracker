@@ -65,6 +65,7 @@ class TimerViewModel(
 
     private var tickJob: Job? = null
     private var sessionId: String? = null
+    private var pendingHabitId: String? = null
 
     init {
         viewModelScope.launch {
@@ -79,8 +80,31 @@ class TimerViewModel(
         viewModelScope.launch {
             habitRepository.observeHabits(userId).collect { habits ->
                 _state.value = _state.value.copy(habits = habits.filter { it.type != HabitType.AVOIDANCE })
+                pendingHabitId?.let { applyPreselect(it) }
             }
         }
+    }
+
+    /**
+     * Opened from a habit's start-timer button on Today: link that habit and, if it has a
+     * minutes target, set a countdown for it. Applied once the habit list has loaded.
+     */
+    fun preselectHabit(habitId: String) {
+        if (_state.value.runState != TimerRunState.IDLE) return
+        pendingHabitId = habitId
+        applyPreselect(habitId)
+    }
+
+    private fun applyPreselect(habitId: String) {
+        val habit = _state.value.habits.firstOrNull { it.id == habitId } ?: return
+        pendingHabitId = null
+        if (_state.value.runState != TimerRunState.IDLE) return
+        val target = habit.targetValue?.toInt()?.takeIf { habit.type == HabitType.DURATION && it > 0 }
+        _state.value = _state.value.copy(
+            linkedHabitId = habit.id,
+            mode = if (target != null) TimerMode.COUNTDOWN else _state.value.mode,
+            targetMinutes = target?.coerceIn(1, 480) ?: _state.value.targetMinutes,
+        )
     }
 
     fun selectMode(mode: TimerMode) {

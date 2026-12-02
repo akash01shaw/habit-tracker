@@ -84,7 +84,11 @@ fun showReminderNotification(context: Context, notificationId: Int, title: Strin
  * happens by actually doing the ritual in NightlyReviewScreen, not by tapping it away.
  */
 @SuppressLint("MissingPermission") // guarded by hasNotificationPermission() above — lint can't trace it cross-function
-fun showNightlyRitualNotification(context: Context) {
+fun showNightlyRitualNotification(
+    context: Context,
+    title: String = "Wrap up your day",
+    text: String = "Finish today's to-dos, jot a journal entry, and plan tomorrow.",
+) {
     if (!hasNotificationPermission(context)) return
 
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -106,8 +110,9 @@ fun showNightlyRitualNotification(context: Context) {
 
     val notification = NotificationCompat.Builder(context, RITUAL_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_popup_reminder) // TODO: replace with a Loopwise-branded icon
-        .setContentTitle("Wrap up your day")
-        .setContentText("Finish today's to-dos, jot a journal entry, and plan tomorrow.")
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setOngoing(true)
         .setAutoCancel(false)

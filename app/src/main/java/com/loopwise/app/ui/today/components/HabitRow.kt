@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.DropdownMenu
@@ -42,12 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loopwise.app.domain.model.HabitType
+import com.loopwise.app.ui.rewards.RewardBurst
 import com.loopwise.app.ui.today.HabitWithProgress
 
 /**
@@ -69,6 +69,7 @@ fun HabitRow(
     onDelete: () -> Unit,
     onSyncNow: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartTimer: (() -> Unit)? = null,
 ) {
     val habit = item.habit
     val color = Color(habit.color)
@@ -78,8 +79,8 @@ fun HabitRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = 0.14f))
+            // background(shape) rather than clip() so the completion burst can spill past the row.
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -134,6 +135,21 @@ fun HabitRow(
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
 
+        if (onStartTimer != null && habit.type == HabitType.DURATION && !item.isSkipped && !item.isDone) {
+            // One tap from Today into a focus session preset to this habit; minutes feed back on stop.
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.18f))
+                    .clickable(onClick = onStartTimer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Start timer for ${habit.name}", tint = color, modifier = Modifier.size(20.dp))
+            }
+        }
+
         HabitActionControl(
             item = item,
             color = color,
@@ -173,47 +189,54 @@ private fun HabitActionControl(item: HabitWithProgress, color: Color, onClick: (
     val isSkipped = item.isSkipped
     val isSynced = item.habit.healthSyncSource != null
 
-    val scale = remember { Animatable(1f) }
-    val haptic = LocalHapticFeedback.current
-    var previousDone by remember { mutableStateOf(isDone) }
-    LaunchedEffect(isDone) {
-        if (isDone && !previousDone) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    val scale = remember(item.date) { Animatable(1f) }
+    var previousDone by remember(item.date) { mutableStateOf(isDone) }
+    LaunchedEffect(isDone, item.date) {
+        val fire = isDone && !previousDone
+        previousDone = isDone
+        if (fire) {
             scale.animateTo(1.35f, animationSpec = tween(120))
             scale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy))
         }
-        previousDone = isDone
     }
 
-    Box(
-        modifier = Modifier
-            .scale(scale.value)
-            .size(36.dp)
-            .clip(CircleShape)
-            .then(
-                when {
-                    isDone -> Modifier.background(color)
-                    isSkipped -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                    else -> Modifier.border(1.5.dp, color, CircleShape)
-                },
-            )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    RewardBurst(
+        active = isDone,
+        color = color,
+        xp = item.xpReward,
+        multiplier = item.xpMultiplier,
+        resetKey = item.date,
     ) {
-        val icon = when {
-            isDone -> Icons.Filled.Check
-            isSkipped -> Icons.Filled.RemoveCircleOutline
-            isSynced -> Icons.Filled.Sync
-            item.habit.type == HabitType.BOOLEAN -> null
-            else -> Icons.Filled.Add
-        }
-        val tint = when {
-            isDone -> Color.White
-            isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> color
-        }
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Box(
+            modifier = Modifier
+                .scale(scale.value)
+                .size(36.dp)
+                .clip(CircleShape)
+                .then(
+                    when {
+                        isDone -> Modifier.background(color)
+                        isSkipped -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                        else -> Modifier.border(1.5.dp, color, CircleShape)
+                    },
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            val icon = when {
+                isDone -> Icons.Filled.Check
+                isSkipped -> Icons.Filled.RemoveCircleOutline
+                isSynced -> Icons.Filled.Sync
+                item.habit.type == HabitType.BOOLEAN -> null
+                else -> Icons.Filled.Add
+            }
+            val tint = when {
+                isDone -> Color.White
+                isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> color
+            }
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,17 +24,21 @@ import androidx.core.content.ContextCompat
 import com.loopwise.app.notifications.ACTION_OPEN_NIGHTLY_REVIEW
 import com.loopwise.app.ui.navigation.Destination
 import com.loopwise.app.ui.navigation.LoopwiseNavHost
+import com.loopwise.app.ui.rewards.RewardPrefs
 import com.loopwise.app.ui.theme.LoopwiseTheme
+import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
     private var pendingRoute by mutableStateOf<String?>(null)
+    private val rewardPrefs: RewardPrefs by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingRoute = routeFromIntent(intent)
         setContent {
-            LoopwiseTheme {
+            val skin by rewardPrefs.selectedSkin.collectAsState()
+            LoopwiseTheme(skin = skin) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     RequestNotificationPermission()
                     LoopwiseNavHost(
