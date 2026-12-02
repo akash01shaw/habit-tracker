@@ -107,7 +107,7 @@ fun computeTotalXp(
         xp += StreakMilestones.filter { it <= runLength }.sumOf { XpRules.milestoneBonus(it) }
     }
     activeDates.forEach { date ->
-        runLength = if (previous != null && previous!!.plusDays(1) == date) runLength + 1 else {
+        runLength = if (previous?.plusDays(1) == date) runLength + 1 else {
             closeRun(); 1
         }
         previous = date
