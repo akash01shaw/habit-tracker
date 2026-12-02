@@ -38,13 +38,14 @@ import com.loopwise.app.domain.model.Habit
 import com.loopwise.app.domain.model.HabitType
 import com.loopwise.app.domain.model.Task
 import com.loopwise.app.ui.common.TopBannerHeader
+import com.loopwise.app.ui.rewards.CelebrationOverlay
 import com.loopwise.app.ui.theme.LocalDayPeriod
 import com.loopwise.app.ui.today.components.AvoidanceHabitRow
 import com.loopwise.app.ui.today.components.DateStrip
-import com.loopwise.app.ui.today.components.DayStreakBanner
 import com.loopwise.app.ui.today.components.HabitRow
 import com.loopwise.app.ui.today.components.SectionHeader
 import com.loopwise.app.ui.today.components.TaskRow
+import com.loopwise.app.ui.today.components.TodayHero
 
 private sealed class PendingDelete {
     data class HabitDelete(val habit: Habit) : PendingDelete()
@@ -59,8 +60,10 @@ fun TodayScreen(
     onEditHabit: (String) -> Unit,
     onEditTask: (String) -> Unit,
     onOpenNightlyReview: () -> Unit,
+    onOpenRewards: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val celebrations by viewModel.celebrations.collectAsState()
     val period = LocalDayPeriod.current
     var tasksExpanded by remember { mutableStateOf(true) }
     var habitsExpanded by remember { mutableStateOf(true) }
@@ -109,7 +112,16 @@ fun TodayScreen(
 
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
             item {
-                DayStreakBanner(streak = state.dayStreak, accentColor = period.accent)
+                TodayHero(
+                    done = state.doneCount,
+                    total = state.totalCount,
+                    streak = state.dayStreak,
+                    streakAtRisk = state.streakAtRisk,
+                    isToday = state.isViewingToday,
+                    level = state.level,
+                    accent = period.accent,
+                    onOpenRewards = onOpenRewards,
+                )
             }
 
             item {
@@ -194,6 +206,15 @@ fun TodayScreen(
                 }
             }
         }
+    }
+
+    celebrations.firstOrNull()?.let { celebration ->
+        CelebrationOverlay(
+            celebration = celebration,
+            accent = period.accent,
+            onDismiss = viewModel::dismissCelebration,
+            onTryTheme = viewModel::selectSkin,
+        )
     }
 
     pendingDelete?.let { pending ->

@@ -24,6 +24,8 @@ import com.loopwise.app.ui.nightlyreview.NightlyReviewScreen
 import com.loopwise.app.ui.nightlyreview.NightlyReviewViewModel
 import com.loopwise.app.ui.reports.ReportsScreen
 import com.loopwise.app.ui.reports.ReportsViewModel
+import com.loopwise.app.ui.rewards.RewardsScreen
+import com.loopwise.app.ui.rewards.RewardsViewModel
 import com.loopwise.app.ui.schedule.ScheduleScreen
 import com.loopwise.app.ui.schedule.ScheduleViewModel
 import com.loopwise.app.ui.taskedit.CreateTaskScreen
@@ -79,10 +81,10 @@ private fun MainNavHost(pendingRoute: String? = null, onPendingRouteConsumed: ()
     Scaffold(bottomBar = { LoopwiseBottomNavBar(navController) }) { padding ->
         NavHost(
             navController = navController,
-            // Reports (the streak/week/month/year view) is the landing screen on purpose —
-            // seeing your streak and progress immediately on open is the "thrill" hook;
-            // Today is one tap away for actually acting on the day.
-            startDestination = Destination.Reports.route,
+            // Today is the landing screen: it leads with the day ring, the streak (with an
+            // "at risk" warning when nothing's done yet) and level, right above the rows that
+            // fix it. Landing on Reports showed the streak but put the action a tab away.
+            startDestination = Destination.Today.route,
             modifier = Modifier.padding(padding),
         ) {
             composable(Destination.Today.route) {
@@ -94,7 +96,12 @@ private fun MainNavHost(pendingRoute: String? = null, onPendingRouteConsumed: ()
                     onEditHabit = { habitId -> navController.navigate(Destination.EditHabit.createRoute(habitId)) },
                     onEditTask = { taskId -> navController.navigate(Destination.EditTask.createRoute(taskId)) },
                     onOpenNightlyReview = { navController.navigate(Destination.NightlyReview.route) },
+                    onOpenRewards = { navController.navigate(Destination.Rewards.route) },
                 )
+            }
+            composable(Destination.Rewards.route) {
+                val viewModel: RewardsViewModel = koinViewModel()
+                RewardsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
             }
             composable(Destination.Schedule.route) {
                 val viewModel: ScheduleViewModel = koinViewModel()

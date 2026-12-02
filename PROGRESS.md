@@ -7,6 +7,38 @@ reconstruct it from git history or memory once a session ends.
 
 ---
 
+## 2026-12-02 — Engagement pass: Today as home, rewards, XP/levels/themes
+
+**Objective:** The user still found the app unengaging after the day streak and haptics.
+They had moved the landing screen to Reports so a missing streak would act as a trigger,
+and that didn't help. A review (Claude Doc "Loopwise engagement review") found the reward
+was tiny and identical every time, the streak had no stakes, and the action sat a tab away
+from the warning. The user approved the first build batch plus levels and unlockable themes.
+
+**Built:**
+- Today is the landing screen and first tab again. `TodayHero` replaces the streak banner:
+  a big ring for today's done/total, the day streak with a "Streak at risk: finish 1 thing
+  below" line when it's alive but nothing's done today, and a level chip + XP bar that opens
+  the new Rewards screen.
+- `ui/rewards/`: XP rules (habit 10, to-do 5, perfect day 25, streak milestone 10/day),
+  deterministic bonus drops (about 15% x2, 5% x3, hashed from id+date so totals are stable),
+  level curve 50*(L-1)*L, all computed from existing logs like the day streak.
+- `RewardBurst`: particle burst, floating "+XP" (with "x2!" on bonus drops), a synthesized
+  chime (silent on vibrate/silent) and a stronger haptic on every habit and task completion.
+  Rows now use `background(shape)` instead of `clip` so the burst can spill out.
+- `CelebrationOverlay`: full-screen confetti for Perfect Day, streak milestones
+  (3/7/14/21/30/50/75/100/150/200/365) and level-ups. Each fires once, tracked in
+  `RewardPrefs` (SharedPreferences, same reasoning as `NightlyRitualState`).
+- `ThemeSkin`: 7 themes unlocking at levels 1/3/5/8/12/16/20. `LocalDayPeriod` now provides
+  a `ThemePalette` (period palette with the skin's colors applied, plus a header wash).
+  Picker lives on the Rewards screen; level-up cards have a "Try it" button.
+- 10 PM notification copy is streak-aware ("Your 12-day streak ends at midnight") from a
+  snapshot `TodayViewModel` saves to `RewardPrefs`.
+
+**Verified:** see the PR for build/lint/test results.
+
+---
+
 ## 2026-11-22 (cont'd) — Completion haptics/animation + fixed a real habit-color bug
 
 **Objective:** Continuing the 4-part motivation plan from earlier today

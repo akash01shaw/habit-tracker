@@ -14,9 +14,21 @@ import com.loopwise.app.domain.model.HabitType
 import com.loopwise.app.domain.model.HealthSyncSource
 import com.loopwise.app.domain.model.Task
 import com.loopwise.app.notifications.ReminderScheduler
+import com.loopwise.app.ui.rewards.Celebration
+import com.loopwise.app.ui.rewards.LevelProgress
+import com.loopwise.app.ui.rewards.RewardPrefs
+import com.loopwise.app.ui.rewards.StreakMilestones
+import com.loopwise.app.ui.rewards.activeDates
+import com.loopwise.app.ui.rewards.bonusMultiplier
+import com.loopwise.app.ui.rewards.computeTotalXp
+import com.loopwise.app.ui.rewards.habitXp
+import com.loopwise.app.ui.rewards.isPerfectDay
+import com.loopwise.app.ui.rewards.levelFor
+import com.loopwise.app.ui.theme.ThemeSkin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +37,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 private data class TodayCoreData(
     val habits: List<Habit>,
@@ -34,7 +47,16 @@ private data class TodayCoreData(
     val recentLogs: List<HabitLog>,
 )
 
-data class HabitWithProgress(val habit: Habit, val log: HabitLog?, val streak: Int = 0) {
+data class HabitWithProgress(
+    val habit: Habit,
+    val log: HabitLog?,
+    val streak: Int = 0,
+    val date: LocalDate = LocalDate.now(),
+) {
+    /** XP this habit pays on [date], including any bonus drop (see rewards/Rewards.kt). */
+    val xpReward: Int get() = habitXp(habit.id, date)
+    val xpMultiplier: Int get() = bonusMultiplier("h|${habit.id}|$date")
+
     val currentValue: Double get() = log?.value ?: 0.0
     val isDone: Boolean get() = log?.isDone ?: false
     val isSkipped: Boolean get() = log?.isSkipped ?: false
@@ -49,8 +71,19 @@ data class TodayUiState(
     val habits: List<HabitWithProgress> = emptyList(),
     val avoidanceHabits: List<AvoidanceHabitState> = emptyList(),
     val dayStreak: Int = 0,
+    val level: LevelProgress = levelFor(0),
+    /** Something was completed today (real today, not the selected date). */
+    val todayActive: Boolean = false,
+    /** Every build habit due today is done (real today, not the selected date). */
+    val todayPerfect: Boolean = false,
     val isSignedIn: Boolean = true,
-)
+) {
+    val isViewingToday: Boolean get() = selectedDate == LocalDate.now()
+    val countedHabits: List<HabitWithProgress> get() = habits.filter { !it.isSkipped }
+    val doneCount: Int get() = countedHabits.count { it.isDone } + tasks.count { it.isCompleted }
+    val totalCount: Int get() = countedHabits.size + tasks.size
+    val streakAtRisk: Boolean get() = isViewingToday && dayStreak > 0 && !todayActive
+}
 
 class TodayViewModel(
     private val authRepository: AuthRepository,
@@ -58,7 +91,12 @@ class TodayViewModel(
     private val taskRepository: TaskRepository,
     private val reminderScheduler: ReminderScheduler,
     private val healthConnectManager: HealthConnectManager,
+    private val rewardPrefs: RewardPrefs,
 ) : ViewModel() {
+
+    private val _celebrations = MutableStateFlow<List<Celebration>>(emptyList())
+    /** Queue of big moments; the screen shows the head and calls [dismissCelebration]. */
+    val celebrations: StateFlow<List<Celebration>> = _celebrations.asStateFlow()
 
     private val selectedDate = MutableStateFlow(LocalDate.now())
     private var hasRefreshedForUser: String? = null
@@ -95,6 +133,12 @@ class TodayViewModel(
                 val logsByHabit = data.logsForDate.associateBy { it.habitId }
                 val latestLogByHabit = data.latestLogs.associateBy { it.habitId }
                 val recentLogsByHabit = data.recentLogs.groupBy { it.habitId }
+                val zone = ZoneId.systemDefault()
+                val completeLogs = data.recentLogs.filter { log ->
+                    !log.isSkipped && data.habits.firstOrNull { it.id == log.habitId }
+                        ?.let { it.type != HabitType.AVOIDANCE && isLogComplete(it, log) } ?: log.isDone
+                }
+                val todayLogs = data.recentLogs.filter { it.date == today }.associateBy { it.habitId }
                 TodayUiState(
                     selectedDate = date,
                     tasks = data.tasksForDate,
@@ -105,6 +149,7 @@ class TodayViewModel(
                                 habit = habit,
                                 log = logsByHabit[habit.id],
                                 streak = computeCurrentStreak(habit, recentLogsByHabit[habit.id].orEmpty(), today),
+                                date = date,
                             )
                         },
                     avoidanceHabits = data.habits
@@ -116,11 +161,69 @@ class TodayViewModel(
                             )
                         },
                     dayStreak = computeDayStreak(data.recentLogs, completedTasks, today),
+                    level = levelFor(computeTotalXp(data.habits, data.recentLogs, completedTasks, zone)),
+                    todayActive = today in activeDates(completeLogs, completedTasks, zone),
+                    todayPerfect = isPerfectDay(
+                        data.habits.filter { it.type != HabitType.AVOIDANCE },
+                        todayLogs,
+                        today,
+                        zone,
+                    ),
                     isSignedIn = true,
                 )
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
+
+    init {
+        viewModelScope.launch {
+            uiState.collect { state -> if (state.isSignedIn) checkForCelebrations(state) }
+        }
+    }
+
+    /**
+     * Turns state changes into one-off celebrations. Each is remembered in [RewardPrefs] so it
+     * fires once: a level-up once per level, a milestone once per streak run, a perfect day
+     * once per date. Also saves the streak snapshot the 10 PM notification reads.
+     */
+    private fun checkForCelebrations(state: TodayUiState) {
+        // The initial value of stateIn is a placeholder with no data; skip it.
+        if (state.habits.isEmpty() && state.tasks.isEmpty() && state.dayStreak == 0 && state.level.totalXp == 0) return
+        val today = LocalDate.now()
+        rewardPrefs.saveStreakSnapshot(state.dayStreak, state.todayActive, today)
+
+        val queued = mutableListOf<Celebration>()
+
+        if (state.todayPerfect && rewardPrefs.lastPerfectDay != today.toString()) {
+            rewardPrefs.lastPerfectDay = today.toString()
+            queued += Celebration.PerfectDay(state.dayStreak)
+        }
+
+        if (state.todayActive && state.dayStreak in StreakMilestones) {
+            val key = "${state.dayStreak}@$today"
+            if (rewardPrefs.lastMilestoneKey != key) {
+                rewardPrefs.lastMilestoneKey = key
+                queued += Celebration.StreakMilestone(state.dayStreak)
+            }
+        }
+
+        val level = state.level.level
+        val lastLevel = rewardPrefs.lastSeenLevel
+        if (lastLevel == -1) {
+            rewardPrefs.lastSeenLevel = level
+        } else if (level > lastLevel) {
+            rewardPrefs.lastSeenLevel = level
+            queued += Celebration.LevelUp(level, ThemeSkin.unlockedBetween(lastLevel, level))
+        }
+
+        if (queued.isNotEmpty()) _celebrations.value = _celebrations.value + queued
+    }
+
+    fun dismissCelebration() {
+        _celebrations.value = _celebrations.value.drop(1)
+    }
+
+    fun selectSkin(skin: ThemeSkin) = rewardPrefs.selectSkin(skin)
 
     fun selectDate(date: LocalDate) {
         selectedDate.value = date

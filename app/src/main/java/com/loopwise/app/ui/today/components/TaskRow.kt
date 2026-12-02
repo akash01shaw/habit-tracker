@@ -37,14 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.loopwise.app.domain.model.Task
+import com.loopwise.app.ui.rewards.RewardBurst
+import com.loopwise.app.ui.rewards.bonusMultiplier
+import com.loopwise.app.ui.rewards.taskXp
 import java.time.format.DateTimeFormatter
 
 private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
@@ -54,12 +54,10 @@ fun TaskRow(task: Task, onToggle: () -> Unit, onClick: () -> Unit, onDelete: () 
     var showMenu by remember { mutableStateOf(false) }
     val taskAccentColor = Color(task.color)
 
-    val haptic = LocalHapticFeedback.current
     val scale = remember { Animatable(1f) }
     var previousCompleted by remember { mutableStateOf(task.isCompleted) }
     LaunchedEffect(task.isCompleted) {
         if (task.isCompleted && !previousCompleted) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             scale.animateTo(1.35f, animationSpec = tween(120))
             scale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy))
         }
@@ -70,8 +68,7 @@ fun TaskRow(task: Task, onToggle: () -> Unit, onClick: () -> Unit, onDelete: () 
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(taskAccentColor.copy(alpha = 0.12f))
+            .background(taskAccentColor.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -137,12 +134,20 @@ fun TaskRow(task: Task, onToggle: () -> Unit, onClick: () -> Unit, onDelete: () 
             )
         }
 
-        IconButton(onClick = onToggle, modifier = Modifier.scale(scale.value)) {
-            Icon(
-                imageVector = if (task.isCompleted) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                contentDescription = if (task.isCompleted) "Completed" else "Mark complete",
-                tint = if (task.isCompleted) taskAccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        RewardBurst(
+            active = task.isCompleted,
+            color = taskAccentColor,
+            xp = taskXp(task.id),
+            multiplier = bonusMultiplier("t|${task.id}"),
+            resetKey = task.id,
+        ) {
+            IconButton(onClick = onToggle, modifier = Modifier.scale(scale.value)) {
+                Icon(
+                    imageVector = if (task.isCompleted) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                    contentDescription = if (task.isCompleted) "Completed" else "Mark complete",
+                    tint = if (task.isCompleted) taskAccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

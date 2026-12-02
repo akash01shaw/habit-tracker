@@ -84,6 +84,11 @@ fun TopBannerHeader(
                     ),
                 ),
         )
+        // Unlockable themes (ThemeSkin) tint the illustration so the header visibly changes
+        // with the theme; the default time-of-day theme leaves the art untouched.
+        period.headerWash?.let { wash ->
+            Box(modifier = Modifier.matchParentSize().background(wash))
+        }
         Column(
             modifier = Modifier
                 .statusBarsPadding()

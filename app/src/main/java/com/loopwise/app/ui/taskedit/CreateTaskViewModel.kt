@@ -9,7 +9,7 @@ import com.loopwise.app.data.repository.TaskRepository
 import com.loopwise.app.domain.model.Task
 import com.loopwise.app.notifications.ReminderScheduler
 import com.loopwise.app.ui.theme.BuildPalette
-import com.loopwise.app.ui.theme.DayPeriod
+import com.loopwise.app.ui.theme.ThemePalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,7 +90,7 @@ class CreateTaskViewModel(
      * Called once, only for a brand-new (not-yet-saved) task, so it starts out matching the
      * current time-of-day theme's "to-do" accent instead of always defaulting to blue.
      */
-    fun seedThemeColorForNewTask(period: DayPeriod) {
+    fun seedThemeColorForNewTask(period: ThemePalette) {
         _formState.value = _formState.value.copy(color = period.accentTodo.toArgbLong())
     }
 

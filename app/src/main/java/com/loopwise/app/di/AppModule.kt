@@ -18,6 +18,8 @@ import com.loopwise.app.ui.habitedit.CreateEditHabitViewModel
 import com.loopwise.app.ui.journal.JournalViewModel
 import com.loopwise.app.ui.nightlyreview.NightlyReviewViewModel
 import com.loopwise.app.ui.reports.ReportsViewModel
+import com.loopwise.app.ui.rewards.RewardPrefs
+import com.loopwise.app.ui.rewards.RewardsViewModel
 import com.loopwise.app.ui.schedule.ScheduleViewModel
 import com.loopwise.app.ui.taskedit.CreateTaskViewModel
 import com.loopwise.app.ui.timer.TimerViewModel
@@ -47,11 +49,13 @@ val appModule = module {
     single { ReminderScheduler(get()) }
     single { NightlyRitualScheduler(get()) }
     single { NightlyRitualState(get()) }
+    single { RewardPrefs(get()) }
     single { CsvFileWriter(get()) }
     single { HealthConnectManager(get()) }
 
     viewModel { AuthViewModel(get()) }
-    viewModel { TodayViewModel(get(), get(), get(), get(), get()) }
+    viewModel { TodayViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { RewardsViewModel(get(), get(), get(), get()) }
     viewModel { CreateEditHabitViewModel(get(), get(), get(), get()) }
     viewModel { ReportsViewModel(get(), get(), get(), get()) }
     viewModel { JournalViewModel(get(), get(), get()) }
