@@ -62,6 +62,7 @@ fun TodayScreen(
     onEditTask: (String) -> Unit,
     onOpenNightlyReview: () -> Unit,
     onOpenRewards: () -> Unit,
+    onStartTimer: (String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     val celebrations by viewModel.celebrations.collectAsState()
@@ -181,6 +182,7 @@ fun TodayScreen(
                             onUnskip = { viewModel.unskipHabit(item) },
                             onDelete = { pendingDelete = PendingDelete.HabitDelete(item.habit) },
                             onSyncNow = { viewModel.syncHealthData() },
+                            onStartTimer = { onStartTimer(item.habit.id) },
                         )
                     }
                 }

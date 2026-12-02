@@ -5,7 +5,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Destination(val route: String) {
@@ -14,7 +14,10 @@ sealed class Destination(val route: String) {
 
     data object Today : Destination("today")
     data object Schedule : Destination("schedule")
-    data object Timer : Destination("timer")
+    /** Not a tab any more: opened from a habit row's start-timer button, optionally preset to that habit. */
+    data object Timer : Destination("timer?habitId={habitId}") {
+        fun createRoute(habitId: String?) = if (habitId == null) "timer" else "timer?habitId=$habitId"
+    }
     data object Reports : Destination("reports")
     data object Journal : Destination("journal")
 
@@ -39,7 +42,7 @@ data class BottomTab(val destination: Destination, val label: String, val icon: 
 val bottomTabs = listOf(
     BottomTab(Destination.Today, "Today", Icons.Filled.CheckCircle),
     BottomTab(Destination.Reports, "Reports", Icons.Filled.BarChart),
+    BottomTab(Destination.Rewards, "Rewards", Icons.Filled.EmojiEvents),
     BottomTab(Destination.Schedule, "Schedule", Icons.Filled.CalendarMonth),
-    BottomTab(Destination.Timer, "Timer", Icons.Filled.Timer),
     BottomTab(Destination.Journal, "Journal", Icons.Filled.Book),
 )

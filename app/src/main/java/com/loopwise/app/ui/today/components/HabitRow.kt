@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.DropdownMenu
@@ -68,6 +69,7 @@ fun HabitRow(
     onDelete: () -> Unit,
     onSyncNow: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartTimer: (() -> Unit)? = null,
 ) {
     val habit = item.habit
     val color = Color(habit.color)
@@ -132,6 +134,21 @@ fun HabitRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
+
+        if (onStartTimer != null && habit.type == HabitType.DURATION && !item.isSkipped && !item.isDone) {
+            // One tap from Today into a focus session preset to this habit; minutes feed back on stop.
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.18f))
+                    .clickable(onClick = onStartTimer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Start timer for ${habit.name}", tint = color, modifier = Modifier.size(20.dp))
+            }
+        }
 
         HabitActionControl(
             item = item,

@@ -35,7 +35,14 @@ from the warning. The user approved the first build batch plus levels and unlock
 - 10 PM notification copy is streak-aware ("Your 12-day streak ends at midnight") from a
   snapshot `TodayViewModel` saves to `RewardPrefs`.
 
-**Verified:** see the PR for build/lint/test results.
+- Follow-up on the same PR: the Timer is no longer a bottom tab. Duration habits get a
+  play button on Today that opens the timer preset to that habit (countdown set to its
+  minutes target); Rewards takes the freed tab slot. Today's list got bottom padding so the
+  FAB no longer covers the last row's check button.
+
+**Verified:** `gradlew assembleDebug lintDebug testDebugUnitTest` clean (79 tests) and
+installed on the user's phone; Today screen confirmed on device after sign-in. The
+Supabase free-tier project had auto-paused again and had to be restored for sign-in.
 
 ---
 

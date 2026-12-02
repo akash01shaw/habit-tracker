@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.loopwise.app.ui.rewards
 
 import androidx.compose.foundation.background
@@ -22,17 +20,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.loopwise.app.ui.common.TopBannerHeader
 import com.loopwise.app.ui.theme.DayPeriod
 import com.loopwise.app.ui.theme.LocalDayPeriod
 import com.loopwise.app.ui.theme.ThemeSkin
@@ -50,21 +46,14 @@ import com.loopwise.app.ui.theme.ThemeSkin
 /** Level, how XP is earned, streak milestones, and the theme gallery (locked until reached). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RewardsScreen(viewModel: RewardsViewModel, onBack: () -> Unit) {
+fun RewardsScreen(viewModel: RewardsViewModel) {
     val state by viewModel.uiState.collectAsState()
     val accent = LocalDayPeriod.current.accent
     val period = DayPeriod.current()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Rewards") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
+            TopBannerHeader(screenLabel = "Rewards")
         },
     ) { padding ->
         Column(

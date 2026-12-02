@@ -96,12 +96,13 @@ private fun MainNavHost(pendingRoute: String? = null, onPendingRouteConsumed: ()
                     onEditHabit = { habitId -> navController.navigate(Destination.EditHabit.createRoute(habitId)) },
                     onEditTask = { taskId -> navController.navigate(Destination.EditTask.createRoute(taskId)) },
                     onOpenNightlyReview = { navController.navigate(Destination.NightlyReview.route) },
-                    onOpenRewards = { navController.navigate(Destination.Rewards.route) },
+                    onOpenRewards = { navController.navigate(Destination.Rewards.route) { launchSingleTop = true } },
+                    onStartTimer = { habitId -> navController.navigate(Destination.Timer.createRoute(habitId)) },
                 )
             }
             composable(Destination.Rewards.route) {
                 val viewModel: RewardsViewModel = koinViewModel()
-                RewardsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+                RewardsScreen(viewModel = viewModel)
             }
             composable(Destination.Schedule.route) {
                 val viewModel: ScheduleViewModel = koinViewModel()
@@ -111,9 +112,20 @@ private fun MainNavHost(pendingRoute: String? = null, onPendingRouteConsumed: ()
                     onEditTask = { taskId -> navController.navigate(Destination.EditTask.createRoute(taskId)) },
                 )
             }
-            composable(Destination.Timer.route) {
+            composable(
+                route = Destination.Timer.route,
+                arguments = listOf(
+                    navArgument("habitId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { backStackEntry ->
                 val viewModel: TimerViewModel = koinViewModel()
-                TimerScreen(viewModel = viewModel)
+                val habitId = backStackEntry.arguments?.getString("habitId")
+                LaunchedEffect(habitId) { if (habitId != null) viewModel.preselectHabit(habitId) }
+                TimerScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
             }
             composable(Destination.Reports.route) {
                 val viewModel: ReportsViewModel = koinViewModel()
